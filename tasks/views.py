@@ -1,5 +1,8 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
+from django.http import JsonResponse
+from django.views.decorators.http import require_POST
+import json
 from .models import Task
 from .forms import TaskForm
 
@@ -17,11 +20,18 @@ def task_list(request):
     if search_query:
         tasks = tasks.filter(title__icontains=search_query) | tasks.filter(description__icontains=search_query)
 
+    todo_count = tasks.filter(status='TODO').count()
+    progress_count = tasks.filter(status='IN_PROGRESS').count()
+    done_count = tasks.filter(status='DONE').count()
+
     context = {
         'tasks': tasks,
         'status_filter': status_filter,
         'priority_filter': priority_filter,
         'search_query': search_query,
+        'todo_count': todo_count,
+        'progress_count': progress_count,
+        'done_count': done_count,
     }
     return render(request, 'tasks/task_list.html', context)
 
@@ -55,3 +65,18 @@ def task_delete(request, pk):
         messages.success(request, 'Task deleted successfully!')
         return redirect('tasks:list')
     return render(request, 'tasks/task_confirm_delete.html', {'task': task})
+
+@require_POST
+def task_update_status(request, pk):
+    try:
+        data = json.loads(request.body)
+        new_status = data.get('status')
+        if new_status not in ['TODO', 'IN_PROGRESS', 'DONE']:
+            return JsonResponse({'success': False, 'error': 'Invalid status choice'}, status=400)
+        
+        task = get_object_or_404(Task, pk=pk)
+        task.status = new_status
+        task.save()
+        return JsonResponse({'success': True})
+    except Exception as e:
+        return JsonResponse({'success': False, 'error': str(e)}, status=400)

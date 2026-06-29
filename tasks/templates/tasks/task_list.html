@@ -48,15 +48,11 @@
                 <h3 class="column-title" style="color: var(--accent-orange);">
                     <i class="fa-solid fa-circle-pause"></i> To Do
                 </h3>
-                <!-- Let's calculate total count of items in TODO dynamically -->
                 <span class="column-count">
-                    {% regroup tasks by status as status_list %}
-                    {% for st in status_list %}
-                        {% if st.grouper == 'TODO' %}{{ st.list|length }}{% endif %}
-                    {% endfor %}
+                    {{ todo_count }}
                 </span>
             </div>
-            <div class="task-cards">
+            <div class="task-cards" data-status="TODO">
                 {% for task in tasks %}
                     {% if task.status == 'TODO' %}
                         {% include 'tasks/includes/task_card.html' %}
@@ -72,12 +68,10 @@
                     <i class="fa-solid fa-circle-play"></i> In Progress
                 </h3>
                 <span class="column-count">
-                    {% for st in status_list %}
-                        {% if st.grouper == 'IN_PROGRESS' %}{{ st.list|length }}{% endif %}
-                    {% endfor %}
+                    {{ progress_count }}
                 </span>
             </div>
-            <div class="task-cards">
+            <div class="task-cards" data-status="IN_PROGRESS">
                 {% for task in tasks %}
                     {% if task.status == 'IN_PROGRESS' %}
                         {% include 'tasks/includes/task_card.html' %}
@@ -93,12 +87,10 @@
                     <i class="fa-solid fa-circle-check"></i> Completed
                 </h3>
                 <span class="column-count">
-                    {% for st in status_list %}
-                        {% if st.grouper == 'DONE' %}{{ st.list|length }}{% endif %}
-                    {% endfor %}
+                    {{ done_count }}
                 </span>
             </div>
-            <div class="task-cards">
+            <div class="task-cards" data-status="DONE">
                 {% for task in tasks %}
                     {% if task.status == 'DONE' %}
                         {% include 'tasks/includes/task_card.html' %}
@@ -109,4 +101,121 @@
 
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        const cards = document.querySelectorAll(".task-card");
+        const columns = document.querySelectorAll(".task-cards");
+        let draggedCard = null;
+
+        cards.forEach(card => {
+            card.addEventListener("dragstart", function(e) {
+                draggedCard = card;
+                card.style.opacity = "0.4";
+                e.dataTransfer.effectAllowed = "move";
+                e.dataTransfer.setData("text/plain", card.getAttribute("data-task-id"));
+            });
+
+            card.addEventListener("dragend", function() {
+                draggedCard = null;
+                card.style.opacity = "1";
+                columns.forEach(col => col.classList.remove("drag-over"));
+            });
+        });
+
+        columns.forEach(column => {
+            column.addEventListener("dragover", function(e) {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = "move";
+                column.classList.add("drag-over");
+            });
+
+            column.addEventListener("dragleave", function() {
+                column.classList.remove("drag-over");
+            });
+
+            column.addEventListener("drop", function(e) {
+                e.preventDefault();
+                column.classList.remove("drag-over");
+
+                if (draggedCard) {
+                    const taskId = draggedCard.getAttribute("data-task-id");
+                    const oldColumn = draggedCard.parentElement;
+                    const newStatus = column.getAttribute("data-status");
+                    
+                    if (oldColumn === column) return;
+
+                    // Append card to new column DOM
+                    column.appendChild(draggedCard);
+
+                    // Update UI Column Counters
+                    updateCounters(oldColumn, column);
+
+                    // Send AJAX request to update status in database
+                    updateTaskStatusOnServer(taskId, newStatus, draggedCard, oldColumn);
+                }
+            });
+        });
+
+        function updateCounters(oldCol, newCol) {
+            if (oldCol) {
+                const oldCounter = oldCol.parentElement.querySelector(".column-count");
+                if (oldCounter) {
+                    let val = parseInt(oldCounter.textContent.trim()) || 0;
+                    oldCounter.textContent = Math.max(0, val - 1);
+                }
+            }
+            if (newCol) {
+                const newCounter = newCol.parentElement.querySelector(".column-count");
+                if (newCounter) {
+                    let val = parseInt(newCounter.textContent.trim()) || 0;
+                    newCounter.textContent = val + 1;
+                }
+            }
+        }
+
+        function updateTaskStatusOnServer(taskId, newStatus, cardElement, oldColumnElement) {
+            // Get CSRF Token
+            const csrfToken = "{{ csrf_token }}";
+
+            fetch(`/tasks/${taskId}/update-status/`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRFToken": csrfToken
+                },
+                body: JSON.stringify({ status: newStatus })
+            })
+            .then(res => {
+                if (!res.ok) throw new Error("HTTP error " + res.status);
+                return res.json();
+            })
+            .then(data => {
+                if (!data.success) {
+                    throw new Error(data.error || "Failed to update task status");
+                }
+            })
+            .catch(err => {
+                console.error("AJAX Error updating task:", err);
+                // Revert DOM changes if request failed
+                oldColumnElement.appendChild(cardElement);
+                updateCounters(cardElement.parentElement, oldColumnElement);
+                
+                // Show standard error feedback
+                alert("Failed to save drag movement: " + err.message);
+            });
+        }
+    });
+</script>
+<style>
+    /* Visual indicator when card is dragged over column */
+    .task-cards.drag-over {
+        background: rgba(255, 255, 255, 0.03) !important;
+        border: 2px dashed rgba(79, 172, 254, 0.3) !important;
+        border-radius: 12px;
+        transition: all 0.2s ease;
+    }
+</style>
 {% endblock %}

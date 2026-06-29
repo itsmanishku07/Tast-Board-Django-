@@ -1,4 +1,4 @@
-<div class="task-card">
+<div class="task-card" draggable="true" data-task-id="{{ task.pk }}">
     <div class="task-card-title">{{ task.title }}</div>
     <p class="task-card-desc">{{ task.description|default:"No description provided." }}</p>
     

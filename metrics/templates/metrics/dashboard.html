@@ -1,0 +1,327 @@
+{% extends 'base.html' %}
+
+{% block title %}Nexus Hub - Visual Telemetry{% endblock %}
+
+{% block section_title %}Visual Telemetry & Analytics{% endblock %}
+
+{% block content %}
+<div style="animation: fadeIn 0.5s ease;">
+    <!-- Simple Aggregates Header -->
+    <div class="grid-cols-4" style="margin-bottom: 2rem;">
+        <div class="glass-card widget-card">
+            <div class="widget-icon blue">
+                <i class="fa-solid fa-list-check"></i>
+            </div>
+            <div class="widget-info">
+                <span class="widget-label">Total Task Database</span>
+                <span class="widget-value">{{ total_tasks }}</span>
+            </div>
+        </div>
+
+        <div class="glass-card widget-card">
+            <div class="widget-icon green">
+                <i class="fa-solid fa-clipboard-check"></i>
+            </div>
+            <div class="widget-info">
+                <span class="widget-label">Completed Tasks</span>
+                <span class="widget-value">{{ completed_tasks }}</span>
+            </div>
+        </div>
+
+        <div class="glass-card widget-card">
+            <div class="widget-icon purple">
+                <i class="fa-solid fa-boxes-stacked"></i>
+            </div>
+            <div class="widget-info">
+                <span class="widget-label">Registered Assets</span>
+                <span class="widget-value">{{ total_assets }}</span>
+            </div>
+        </div>
+
+        <div class="glass-card widget-card">
+            <div class="widget-icon pink">
+                <i class="fa-solid fa-sack-dollar"></i>
+            </div>
+            <div class="widget-info">
+                <span class="widget-label">Inventory Valuation</span>
+                <span class="widget-value">${{ total_assets_value|floatformat:2 }}</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Grid -->
+    <div class="grid-cols-2">
+        <!-- Chart 1: Tasks by Status -->
+        <div class="glass-card" style="padding: 1.5rem; display: flex; flex-direction: column; align-items: center;">
+            <h3 style="font-weight: 700; font-size: 1.1rem; width: 100%; text-align: left; margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.5rem;">
+                <i class="fa-solid fa-chart-pie" style="color: var(--accent-blue);"></i> Task Status Allocation
+            </h3>
+            <div style="position: relative; width: 100%; max-height: 250px; display: flex; justify-content: center;">
+                <canvas id="taskStatusChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Chart 2: Tasks by Priority -->
+        <div class="glass-card" style="padding: 1.5rem; display: flex; flex-direction: column; align-items: center;">
+            <h3 style="font-weight: 700; font-size: 1.1rem; width: 100%; text-align: left; margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.5rem;">
+                <i class="fa-solid fa-chart-bar" style="color: var(--accent-pink);"></i> Task Priority Distribution
+            </h3>
+            <div style="position: relative; width: 100%; max-height: 250px; display: flex; justify-content: center;">
+                <canvas id="taskPriorityChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Chart 3: Asset Value by Category -->
+        <div class="glass-card" style="padding: 1.5rem; display: flex; flex-direction: column; align-items: center;">
+            <h3 style="font-weight: 700; font-size: 1.1rem; width: 100%; text-align: left; margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.5rem;">
+                <i class="fa-solid fa-chart-simple" style="color: var(--accent-purple);"></i> Asset Value by Category ($)
+            </h3>
+            <div style="position: relative; width: 100%; max-height: 250px; display: flex; justify-content: center;">
+                <canvas id="assetCategoryChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Chart 4: Asset Status -->
+        <div class="glass-card" style="padding: 1.5rem; display: flex; flex-direction: column; align-items: center;">
+            <h3 style="font-weight: 700; font-size: 1.1rem; width: 100%; text-align: left; margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.5rem;">
+                <i class="fa-solid fa-circle-nodes" style="color: var(--accent-green);"></i> Resource Status Breakdown
+            </h3>
+            <div style="position: relative; width: 100%; max-height: 250px; display: flex; justify-content: center;">
+                <canvas id="assetStatusChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<!-- Include Chart.js from CDN -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        // Shared chart configuration presets
+        Chart.defaults.color = '#9ea4b8';
+        Chart.defaults.font.family = "'Plus Jakarta Sans', sans-serif";
+        
+        const gridColor = 'rgba(255, 255, 255, 0.05)';
+        const themeColors = {
+            blue: 'rgba(79, 172, 254, 0.8)',
+            blueBorder: '#4facfe',
+            purple: 'rgba(142, 45, 226, 0.8)',
+            purpleBorder: '#8e2de2',
+            green: 'rgba(0, 255, 135, 0.8)',
+            greenBorder: '#00ff87',
+            pink: 'rgba(248, 87, 166, 0.8)',
+            pinkBorder: '#f857a6',
+            orange: 'rgba(255, 153, 0, 0.8)',
+            orangeBorder: '#ff9900',
+            gray: 'rgba(94, 102, 129, 0.8)',
+            grayBorder: '#5e6681'
+        };
+
+        // Fetch Telemetry Data from API Endpoint
+        fetch("{% url 'metrics:data_api' %}")
+            .then(res => res.json())
+            .then(data => {
+                renderTaskStatusChart(data.tasks.status);
+                renderTaskPriorityChart(data.tasks.priority);
+                renderAssetCategoryChart(data.assets.category);
+                renderAssetStatusChart(data.assets.status);
+            })
+            .catch(err => console.error("Error fetching metrics:", err));
+
+        // 1. Task Status Chart (Doughnut)
+        function renderTaskStatusChart(statusData) {
+            const labelsMap = { 'TODO': 'To Do', 'IN_PROGRESS': 'In Progress', 'DONE': 'Done' };
+            const colorsMap = { 'TODO': themeColors.orange, 'IN_PROGRESS': themeColors.blue, 'DONE': themeColors.green };
+            const bordersMap = { 'TODO': themeColors.orangeBorder, 'IN_PROGRESS': themeColors.blueBorder, 'DONE': themeColors.greenBorder };
+
+            const labels = [];
+            const counts = [];
+            const backgroundColors = [];
+            const borderColors = [];
+
+            // Ensure consistent order
+            ['TODO', 'IN_PROGRESS', 'DONE'].forEach(key => {
+                const found = statusData.find(item => item.status === key);
+                labels.push(labelsMap[key]);
+                counts.push(found ? found.count : 0);
+                backgroundColors.push(colorsMap[key]);
+                borderColors.push(bordersMap[key]);
+            });
+
+            new Chart(document.getElementById('taskStatusChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: counts,
+                        backgroundColor: backgroundColors,
+                        borderColor: borderColors,
+                        borderWidth: 1.5
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'right' }
+                    }
+                }
+            });
+        }
+
+        // 2. Task Priority Chart (Bar)
+        function renderTaskPriorityChart(priorityData) {
+            const labelsMap = { 'LOW': 'Low', 'MEDIUM': 'Medium', 'HIGH': 'High' };
+            const colorsMap = { 'LOW': themeColors.gray, 'MEDIUM': themeColors.blue, 'HIGH': themeColors.pink };
+            const bordersMap = { 'LOW': themeColors.grayBorder, 'MEDIUM': themeColors.blueBorder, 'HIGH': themeColors.pinkBorder };
+
+            const labels = [];
+            const counts = [];
+            const backgroundColors = [];
+            const borderColors = [];
+
+            ['LOW', 'MEDIUM', 'HIGH'].forEach(key => {
+                const found = priorityData.find(item => item.priority === key);
+                labels.push(labelsMap[key]);
+                counts.push(found ? found.count : 0);
+                backgroundColors.push(colorsMap[key]);
+                borderColors.push(bordersMap[key]);
+            });
+
+            new Chart(document.getElementById('taskPriorityChart'), {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Tasks Count',
+                        data: counts,
+                        backgroundColor: backgroundColors,
+                        borderColor: borderColors,
+                        borderWidth: 1.5,
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { grid: { display: false } },
+                        y: { grid: { color: gridColor }, ticks: { precision: 0 } }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
+        }
+
+        // 3. Asset Value by Category Chart (Horizontal Bar)
+        function renderAssetCategoryChart(categoryData) {
+            const labelsMap = {
+                'HARDWARE': 'Hardware',
+                'SOFTWARE': 'Software',
+                'OFFICE': 'Office Eq.',
+                'CLOUD': 'Cloud Res.'
+            };
+            const categoryColors = [themeColors.blue, themeColors.purple, themeColors.pink, themeColors.green];
+            const categoryBorders = [themeColors.blueBorder, themeColors.purpleBorder, themeColors.pinkBorder, themeColors.greenBorder];
+
+            const labels = [];
+            const values = [];
+            const backgroundColors = [];
+            const borderColors = [];
+
+            let index = 0;
+            ['HARDWARE', 'SOFTWARE', 'OFFICE', 'CLOUD'].forEach(key => {
+                const found = categoryData.find(item => item.category === key);
+                labels.push(labelsMap[key]);
+                values.push(found ? found.total_value : 0.0);
+                backgroundColors.push(categoryColors[index]);
+                borderColors.push(categoryBorders[index]);
+                index++;
+            });
+
+            new Chart(document.getElementById('assetCategoryChart'), {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Total Value ($)',
+                        data: values,
+                        backgroundColor: backgroundColors,
+                        borderColor: borderColors,
+                        borderWidth: 1.5,
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { grid: { color: gridColor } },
+                        y: { grid: { display: false } }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
+        }
+
+        // 4. Asset Status Chart (Pie)
+        function renderAssetStatusChart(statusData) {
+            const labelsMap = {
+                'AVAILABLE': 'Available',
+                'IN_USE': 'In Use',
+                'MAINTENANCE': 'Maintenance'
+            };
+            const colorsMap = {
+                'AVAILABLE': themeColors.green,
+                'IN_USE': themeColors.purple,
+                'MAINTENANCE': themeColors.pink
+            };
+            const bordersMap = {
+                'AVAILABLE': themeColors.greenBorder,
+                'IN_USE': themeColors.purpleBorder,
+                'MAINTENANCE': themeColors.pinkBorder
+            };
+
+            const labels = [];
+            const counts = [];
+            const backgroundColors = [];
+            const borderColors = [];
+
+            ['AVAILABLE', 'IN_USE', 'MAINTENANCE'].forEach(key => {
+                const found = statusData.find(item => item.status === key);
+                labels.push(labelsMap[key]);
+                counts.push(found ? found.count : 0);
+                backgroundColors.push(colorsMap[key]);
+                borderColors.push(bordersMap[key]);
+            });
+
+            new Chart(document.getElementById('assetStatusChart'), {
+                type: 'pie',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: counts,
+                        backgroundColor: backgroundColors,
+                        borderColor: borderColors,
+                        borderWidth: 1.5
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'right' }
+                    }
+                }
+            });
+        }
+    });
+</script>
+{% endblock %}

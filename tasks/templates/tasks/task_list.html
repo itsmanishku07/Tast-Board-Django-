@@ -1,0 +1,112 @@
+{% extends 'base.html' %}
+
+{% block title %}Nexus Hub - Task Board{% endblock %}
+
+{% block section_title %}Task Management Board{% endblock %}
+
+{% block content %}
+<div style="animation: fadeIn 0.5s ease;">
+    <!-- Filters and Actions Header -->
+    <div class="filter-bar">
+        <form method="GET" action="{% url 'tasks:list' %}" class="filter-form">
+            <!-- Search bar -->
+            <div class="search-box">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" name="search" class="form-control" placeholder="Search tasks..." value="{{ search_query }}">
+            </div>
+            
+            <!-- Priority Filter -->
+            <select name="priority" class="form-control form-select select-filter">
+                <option value="">All Priorities</option>
+                <option value="LOW" {% if priority_filter == 'LOW' %}selected{% endif %}>Low</option>
+                <option value="MEDIUM" {% if priority_filter == 'MEDIUM' %}selected{% endif %}>Medium</option>
+                <option value="HIGH" {% if priority_filter == 'HIGH' %}selected{% endif %}>High</option>
+            </select>
+            
+            <button type="submit" class="btn btn-secondary">
+                <i class="fa-solid fa-filter"></i> Apply
+            </button>
+            
+            {% if search_query or priority_filter %}
+            <a href="{% url 'tasks:list' %}" class="btn btn-secondary" style="border-color: rgba(255, 51, 102, 0.3); color: var(--accent-red);">
+                <i class="fa-solid fa-xmark"></i> Clear Filters
+            </a>
+            {% endif %}
+        </form>
+
+        <a href="{% url 'tasks:create' %}" class="btn btn-primary">
+            <i class="fa-solid fa-plus"></i> Create Task
+        </a>
+    </div>
+
+    <!-- Kanban Board Grid -->
+    <div class="kanban-grid">
+        
+        <!-- Column 1: To Do -->
+        <div class="kanban-column">
+            <div class="column-header">
+                <h3 class="column-title" style="color: var(--accent-orange);">
+                    <i class="fa-solid fa-circle-pause"></i> To Do
+                </h3>
+                <!-- Let's calculate total count of items in TODO dynamically -->
+                <span class="column-count">
+                    {% regroup tasks by status as status_list %}
+                    {% for st in status_list %}
+                        {% if st.grouper == 'TODO' %}{{ st.list|length }}{% endif %}
+                    {% endfor %}
+                </span>
+            </div>
+            <div class="task-cards">
+                {% for task in tasks %}
+                    {% if task.status == 'TODO' %}
+                        {% include 'tasks/includes/task_card.html' %}
+                    {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Column 2: In Progress -->
+        <div class="kanban-column">
+            <div class="column-header">
+                <h3 class="column-title" style="color: var(--accent-blue);">
+                    <i class="fa-solid fa-circle-play"></i> In Progress
+                </h3>
+                <span class="column-count">
+                    {% for st in status_list %}
+                        {% if st.grouper == 'IN_PROGRESS' %}{{ st.list|length }}{% endif %}
+                    {% endfor %}
+                </span>
+            </div>
+            <div class="task-cards">
+                {% for task in tasks %}
+                    {% if task.status == 'IN_PROGRESS' %}
+                        {% include 'tasks/includes/task_card.html' %}
+                    {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Column 3: Done -->
+        <div class="kanban-column">
+            <div class="column-header">
+                <h3 class="column-title" style="color: var(--accent-green);">
+                    <i class="fa-solid fa-circle-check"></i> Completed
+                </h3>
+                <span class="column-count">
+                    {% for st in status_list %}
+                        {% if st.grouper == 'DONE' %}{{ st.list|length }}{% endif %}
+                    {% endfor %}
+                </span>
+            </div>
+            <div class="task-cards">
+                {% for task in tasks %}
+                    {% if task.status == 'DONE' %}
+                        {% include 'tasks/includes/task_card.html' %}
+                    {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+
+    </div>
+</div>
+{% endblock %}

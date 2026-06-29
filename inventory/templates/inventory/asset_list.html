@@ -1,0 +1,141 @@
+{% extends 'base.html' %}
+
+{% block title %}Nexus Hub - Asset Inventory{% endblock %}
+
+{% block section_title %}Resource & Asset Inventory{% endblock %}
+
+{% block content %}
+<div style="animation: fadeIn 0.5s ease;">
+    <!-- Asset Summary Stats -->
+    <div class="grid-cols-4" style="margin-bottom: 2rem;">
+        <div class="glass-card widget-card" style="padding: 1.25rem;">
+            <div class="widget-icon purple">
+                <i class="fa-solid fa-boxes-stacked"></i>
+            </div>
+            <div class="widget-info">
+                <span class="widget-label">Total Resources</span>
+                <span class="widget-value">{{ asset_count }}</span>
+            </div>
+        </div>
+        
+        <div class="glass-card widget-card" style="padding: 1.25rem;">
+            <div class="widget-icon pink">
+                <i class="fa-solid fa-calculator"></i>
+            </div>
+            <div class="widget-info">
+                <span class="widget-label">Capital Assets Value</span>
+                <span class="widget-value">${{ total_value|floatformat:2 }}</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filters and Add Actions -->
+    <div class="filter-bar">
+        <form method="GET" action="{% url 'inventory:list' %}" class="filter-form">
+            <!-- Search field -->
+            <div class="search-box">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" name="search" class="form-control" placeholder="Search asset or assignee..." value="{{ search_query }}">
+            </div>
+            
+            <!-- Category Filter -->
+            <select name="category" class="form-control form-select select-filter">
+                <option value="">All Categories</option>
+                <option value="HARDWARE" {% if category_filter == 'HARDWARE' %}selected{% endif %}>Hardware</option>
+                <option value="SOFTWARE" {% if category_filter == 'SOFTWARE' %}selected{% endif %}>Software</option>
+                <option value="OFFICE" {% if category_filter == 'OFFICE' %}selected{% endif %}>Office Equipment</option>
+                <option value="CLOUD" {% if category_filter == 'CLOUD' %}selected{% endif %}>Cloud Resource</option>
+            </select>
+            
+            <!-- Status Filter -->
+            <select name="status" class="form-control form-select select-filter">
+                <option value="">All Statuses</option>
+                <option value="AVAILABLE" {% if status_filter == 'AVAILABLE' %}selected{% endif %}>Available</option>
+                <option value="IN_USE" {% if status_filter == 'IN_USE' %}selected{% endif %}>In Use</option>
+                <option value="MAINTENANCE" {% if status_filter == 'MAINTENANCE' %}selected{% endif %}>Maintenance</option>
+            </select>
+            
+            <button type="submit" class="btn btn-secondary">
+                <i class="fa-solid fa-filter"></i> Apply
+            </button>
+            
+            {% if search_query or category_filter or status_filter %}
+            <a href="{% url 'inventory:list' %}" class="btn btn-secondary" style="border-color: rgba(255, 51, 102, 0.3); color: var(--accent-red);">
+                <i class="fa-solid fa-xmark"></i> Clear Filters
+            </a>
+            {% endif %}
+        </form>
+
+        <a href="{% url 'inventory:create' %}" class="btn btn-primary" style="background: var(--grad-purple); box-shadow: 0 4px 15px rgba(142, 45, 226, 0.3);">
+            <i class="fa-solid fa-plus"></i> Add Asset
+        </a>
+    </div>
+
+    <!-- Asset Table Grid -->
+    <div class="glass-card" style="padding: 1.5rem;">
+        <div class="table-responsive">
+            <table class="custom-table">
+                <thead>
+                    <tr>
+                        <th>Asset Name</th>
+                        <th>Category</th>
+                        <th>Status</th>
+                        <th>Valuation</th>
+                        <th>Assigned To</th>
+                        <th>Date Acquired</th>
+                        <th style="text-align: right;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for asset in assets %}
+                    <tr>
+                        <td style="font-weight: 600; color: var(--text-primary);">{{ asset.name }}</td>
+                        <td>
+                            <span style="font-size: 0.85rem; color: var(--text-secondary);">
+                                {{ asset.get_category_display }}
+                            </span>
+                        </td>
+                        <td>
+                            <span class="badge {% if asset.status == 'AVAILABLE' %}badge-available{% elif asset.status == 'IN_USE' %}badge-in_use{% else %}badge-maintenance{% endif %}">
+                                {{ asset.get_status_display }}
+                            </span>
+                        </td>
+                        <td style="font-weight: 700; color: var(--text-primary);">${{ asset.value|floatformat:2 }}</td>
+                        <td>
+                            {% if asset.assigned_to %}
+                            <div style="display: flex; align-items: center; gap: 0.4rem;">
+                                <div style="width: 20px; height: 20px; border-radius: 50%; background: rgba(255,255,255,0.1); font-size: 0.65rem; display: flex; align-items: center; justify-content: center; font-weight: bold; color: var(--text-secondary);">
+                                    {{ asset.assigned_to|slice:":2"|upper }}
+                                </div>
+                                <span>{{ asset.assigned_to }}</span>
+                            </div>
+                            {% else %}
+                            <span style="color: var(--text-muted); font-size: 0.85rem; font-style: italic;">Unassigned</span>
+                            {% endif %}
+                        </td>
+                        <td style="color: var(--text-secondary);">{{ asset.date_acquired }}</td>
+                        <td style="text-align: right;">
+                            <div style="display: inline-flex; gap: 0.5rem;">
+                                <a href="{% url 'inventory:update' asset.pk %}" class="btn btn-secondary btn-icon btn-sm" title="Edit Asset">
+                                    <i class="fa-solid fa-pen-to-square"></i>
+                                </a>
+                                <a href="{% url 'inventory:delete' asset.pk %}" class="btn btn-secondary btn-icon btn-sm" style="border-color: rgba(255, 51, 102, 0.2); color: var(--accent-red);" title="Delete Asset">
+                                    <i class="fa-solid fa-trash"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7" style="text-align: center; padding: 3rem; color: var(--text-muted);">
+                            <i class="fa-solid fa-box-open" style="font-size: 2.5rem; margin-bottom: 0.8rem; opacity: 0.5;"></i>
+                            <p style="font-size: 0.95rem;">No assets matching current filter conditions.</p>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,157 @@
+{% extends 'base.html' %}
+
+{% block title %}Nexus Hub - Dashboard{% endblock %}
+
+{% block section_title %}Nexus Workspace Dashboard{% endblock %}
+
+{% block content %}
+<div style="animation: fadeIn 0.5s ease;">
+    <!-- Welcome Banner -->
+    <div class="glass-card" style="background: linear-gradient(135deg, rgba(79, 172, 254, 0.15) 0%, rgba(142, 45, 226, 0.1) 100%); border-color: rgba(79, 172, 254, 0.25); margin-bottom: 2rem; padding: 2rem;">
+        <h1 style="font-size: 1.8rem; font-weight: 800; margin-bottom: 0.5rem;"><span class="gradient-text">Welcome back, Administrator</span></h1>
+        <p style="color: var(--text-secondary); max-width: 600px; font-size: 0.95rem; line-height: 1.5;">
+            Welcome to your unified command center. Real-time telemetry, team task logs, and resource inventories are synced and up-to-date.
+        </p>
+    </div>
+
+    <!-- KPI Widgets Grid -->
+    <div class="grid-cols-4">
+        <!-- Card 1: Active Tasks -->
+        <div class="glass-card widget-card">
+            <div class="widget-icon blue">
+                <i class="fa-solid fa-list-check"></i>
+            </div>
+            <div class="widget-info">
+                <span class="widget-label">Pending Tasks</span>
+                <span class="widget-value">{{ pending_tasks }}</span>
+            </div>
+        </div>
+
+        <!-- Card 2: Task Completion Rate -->
+        <div class="glass-card widget-card">
+            <div class="widget-icon green">
+                <i class="fa-solid fa-circle-check"></i>
+            </div>
+            <div class="widget-info">
+                <span class="widget-label">Task Progress</span>
+                <span class="widget-value">{{ task_completion_rate }}%</span>
+            </div>
+        </div>
+
+        <!-- Card 3: Registered Assets -->
+        <div class="glass-card widget-card">
+            <div class="widget-icon purple">
+                <i class="fa-solid fa-boxes-stacked"></i>
+            </div>
+            <div class="widget-info">
+                <span class="widget-label">Total Assets</span>
+                <span class="widget-value">{{ total_assets }}</span>
+            </div>
+        </div>
+
+        <!-- Card 4: Inventory Capital -->
+        <div class="glass-card widget-card">
+            <div class="widget-icon pink">
+                <i class="fa-solid fa-wallet"></i>
+            </div>
+            <div class="widget-info">
+                <span class="widget-label">Asset Valuation</span>
+                <span class="widget-value">${{ total_value|floatformat:2 }}</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Content Columns -->
+    <div class="grid-cols-2">
+        <!-- Active Tasks Column -->
+        <div class="glass-card" style="padding: 1.5rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+                <h3 style="font-weight: 700; font-size: 1.1rem; display: flex; align-items: center; gap: 0.5rem;">
+                    <i class="fa-solid fa-fire-flame-simple" style="color: var(--accent-blue);"></i> Active Tasks
+                </h3>
+                <a href="{% url 'tasks:list' %}" style="color: var(--accent-blue); text-decoration: none; font-size: 0.85rem; font-weight: 600;">View All</a>
+            </div>
+            
+            <div style="display: flex; flex-direction: column; gap: 0.8rem;">
+                {% for task in active_tasks %}
+                <div style="background: rgba(255,255,255,0.02); border: 1px solid var(--glass-border); border-radius: 10px; padding: 1rem; display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <h4 style="font-size: 0.9rem; font-weight: 600; margin-bottom: 0.25rem;">{{ task.title }}</h4>
+                        <p style="font-size: 0.75rem; color: var(--text-secondary);">
+                            Due: {% if task.due_date %}{{ task.due_date }}{% else %}No deadline{% endif %}
+                        </p>
+                    </div>
+                    <div style="display: flex; gap: 0.5rem; align-items: center;">
+                        <span class="badge {% if task.status == 'TODO' %}badge-todo{% else %}badge-progress{% endif %}">
+                            {{ task.get_status_display }}
+                        </span>
+                        <span class="badge {% if task.priority == 'HIGH' %}badge-high{% elif task.priority == 'MEDIUM' %}badge-medium{% else %}badge-low{% endif %}">
+                            {{ task.priority }}
+                        </span>
+                    </div>
+                </div>
+                {% empty %}
+                <div style="text-align: center; padding: 2rem; color: var(--text-muted);">
+                    <i class="fa-solid fa-square-check" style="font-size: 2rem; margin-bottom: 0.5rem; opacity: 0.5;"></i>
+                    <p style="font-size: 0.85rem;">All caught up! No active tasks pending.</p>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Recent Assets Column -->
+        <div class="glass-card" style="padding: 1.5rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+                <h3 style="font-weight: 700; font-size: 1.1rem; display: flex; align-items: center; gap: 0.5rem;">
+                    <i class="fa-solid fa-arrow-up-right-dots" style="color: var(--accent-purple);"></i> Recent Acquisitions
+                </h3>
+                <a href="{% url 'inventory:list' %}" style="color: var(--accent-purple); text-decoration: none; font-size: 0.85rem; font-weight: 600;">View All</a>
+            </div>
+            
+            <div style="display: flex; flex-direction: column; gap: 0.8rem;">
+                {% for asset in recent_assets %}
+                <div style="background: rgba(255,255,255,0.02); border: 1px solid var(--glass-border); border-radius: 10px; padding: 1rem; display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <h4 style="font-size: 0.9rem; font-weight: 600; margin-bottom: 0.25rem;">{{ asset.name }}</h4>
+                        <p style="font-size: 0.75rem; color: var(--text-secondary);">
+                            Category: {{ asset.get_category_display }} | Assigned: {{ asset.assigned_to|default:"Unassigned" }}
+                        </p>
+                    </div>
+                    <div style="text-align: right;">
+                        <span style="display: block; font-size: 0.9rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.25rem;">
+                            ${{ asset.value|floatformat:2 }}
+                        </span>
+                        <span class="badge {% if asset.status == 'AVAILABLE' %}badge-available{% elif asset.status == 'IN_USE' %}badge-in_use{% else %}badge-maintenance{% endif %}">
+                            {{ asset.get_status_display }}
+                        </span>
+                    </div>
+                </div>
+                {% empty %}
+                <div style="text-align: center; padding: 2rem; color: var(--text-muted);">
+                    <i class="fa-solid fa-box-open" style="font-size: 2rem; margin-bottom: 0.5rem; opacity: 0.5;"></i>
+                    <p style="font-size: 0.85rem;">No assets registered in the system.</p>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Action Drawer -->
+    <div class="glass-card" style="padding: 1.5rem;">
+        <h3 style="font-weight: 700; font-size: 1.1rem; margin-bottom: 1.25rem; display: flex; align-items: center; gap: 0.5rem;">
+            <i class="fa-solid fa-rocket" style="color: var(--accent-pink);"></i> Quick Control Center
+        </h3>
+        <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+            <a href="{% url 'tasks:create' %}" class="btn btn-primary">
+                <i class="fa-solid fa-plus"></i> Create New Task
+            </a>
+            <a href="{% url 'inventory:create' %}" class="btn btn-secondary" style="border-color: var(--accent-purple); color: var(--text-primary);">
+                <i class="fa-solid fa-folder-plus"></i> Register Asset
+            </a>
+            <a href="{% url 'metrics:dashboard' %}" class="btn btn-secondary" style="border-color: var(--accent-pink);">
+                <i class="fa-solid fa-gauge-high"></i> Open Telemetry Chart
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

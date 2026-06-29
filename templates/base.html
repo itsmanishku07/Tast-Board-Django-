@@ -1,0 +1,99 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Nexus Hub - Django Multi-App Portal{% endblock %}</title>
+    
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Global CSS Stylesheet -->
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+    
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <a href="{% url 'dashboard:index' %}" class="logo">
+                <div class="logo-icon">N</div>
+                <span>NEXUS HUB</span>
+            </a>
+            
+            <ul class="nav-links">
+                <li>
+                    <a href="{% url 'dashboard:index' %}" class="nav-link {% if request.resolver_match.app_name == 'dashboard' %}active{% endif %}">
+                        <i class="fa-solid fa-chart-pie"></i>
+                        <span>Dashboard</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="{% url 'tasks:list' %}" class="nav-link {% if request.resolver_match.app_name == 'tasks' %}active{% endif %}">
+                        <i class="fa-solid fa-list-check"></i>
+                        <span>Task Board</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="{% url 'inventory:list' %}" class="nav-link {% if request.resolver_match.app_name == 'inventory' %}active{% endif %}">
+                        <i class="fa-solid fa-boxes-stacked"></i>
+                        <span>Asset Inventory</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="{% url 'metrics:dashboard' %}" class="nav-link {% if request.resolver_match.app_name == 'metrics' %}active{% endif %}">
+                        <i class="fa-solid fa-chart-line"></i>
+                        <span>Visual Telemetry</span>
+                    </a>
+                </li>
+            </ul>
+            
+            <div class="sidebar-footer">
+                <p>Nexus Hub Portal</p>
+                <p style="font-size: 0.7rem; margin-top: 0.3rem; opacity: 0.5;">v1.0.0 &copy; 2026</p>
+            </div>
+        </aside>
+
+        <!-- Main Workspace -->
+        <div class="main-wrapper">
+            <!-- Header bar -->
+            <header>
+                <div class="header-title">
+                    {% block section_title %}Workspace Overview{% endblock %}
+                </div>
+                <div class="user-profile">
+                    <span style="font-size: 0.85rem; font-weight: 500; color: var(--text-secondary);">Administrator</span>
+                    <div class="avatar">AD</div>
+                </div>
+            </header>
+
+            <!-- Content Area -->
+            <main class="main-content">
+                <!-- Django Messages/Alerts -->
+                {% if messages %}
+                <div class="alerts-container">
+                    {% for message in messages %}
+                    <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %}">
+                        {% if message.tags == 'success' %}
+                        <i class="fa-solid fa-circle-check"></i>
+                        {% elif message.tags == 'warning' %}
+                        <i class="fa-solid fa-triangle-exclamation"></i>
+                        {% else %}
+                        <i class="fa-solid fa-circle-exclamation"></i>
+                        {% endif %}
+                        <span>{{ message.message }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                {% block content %}{% endblock %}
+            </main>
+        </div>
+    </div>
+    
+    {% block extra_js %}{% endblock %}
+</body>
+</html>
